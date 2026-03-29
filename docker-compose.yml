@@ -1,0 +1,40 @@
+services:
+  brain:
+    build:
+      context: ./brain
+      dockerfile: Dockerfile
+    container_name: recsys-brain
+    ports:
+      - "8000:8000"
+    volumes:
+      # Hot-reload: mounts source code into the container
+      - ./brain:/app
+    environment:
+      - PYTHONUNBUFFERED=1
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health').read()"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  web:
+    build:
+      context: ./web
+      dockerfile: Dockerfile
+    container_name: recsys-web
+    ports:
+      - "3000:3000"
+    volumes:
+      # Hot-reload: mounts source files (node_modules stays inside the container)
+      - ./web:/app
+      - /app/node_modules
+      - /app/.next
+    environment:
+      - NODE_ENV=development
+      - NEXT_PUBLIC_BRAIN_URL=http://localhost:8000
+    depends_on:
+      brain:
+        condition: service_started
+    restart: unless-stopped
